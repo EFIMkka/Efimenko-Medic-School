@@ -64,24 +64,25 @@ textarea:focus-visible {
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   gap: clamp(24px, 3.1vw, 44px);
   width: min(100%, 1920px);
-  min-height: 100vh;
+  min-height: 80vh;
   margin: 0 auto;
   padding: 14px clamp(14px, 1.05vw, 20px);
+  zoom: 1.25;
 }
 
 .desktop-sidebar {
   position: sticky;
   top: 14px;
   align-self: start;
-  height: calc(100vh - 28px);
-  min-height: 620px;
+  height: auto;
+  min-height: 0;
 }
 
 .side-nav {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: 100%;
+  height: auto;
 }
 
 .brand-card,
@@ -197,7 +198,7 @@ textarea:focus-visible {
 }
 
 .nav-group-1 {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
 }
 
 .nav-group-2 {
@@ -205,7 +206,8 @@ textarea:focus-visible {
 }
 
 .nav-group-3 {
-  flex: 0 0 116px;
+  flex: 0 0 auto;
+  padding-bottom: 28px;
 }
 
 .nav-link {
@@ -298,6 +300,7 @@ textarea:focus-visible {
 .about-illustration img {
   display: block;
   width: min(360px, 58vw);
+  max-width: 100%;
   height: auto;
 }
 
@@ -943,7 +946,7 @@ textarea:focus-visible {
     display: flex;
     flex-direction: column;
     gap: 0;
-    min-height: 100vh;
+    min-height: 80vh;
     padding: 0;
   }
 
@@ -1018,7 +1021,7 @@ textarea:focus-visible {
     bottom: 0;
     left: 0;
     display: block;
-    width: min(86vw, 330px);
+    width: min(76vw, 330px);
     padding: 12px;
     overflow-y: auto;
     background: #fff;
