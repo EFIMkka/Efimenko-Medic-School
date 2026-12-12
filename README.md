@@ -1,17 +1,8 @@
 # Medical School
 
+Сайт, на котором молодые врачи смогут прокачивать свои навыки, решая интерактивные задачи (по аналогии со спортивным программированием)
+
 Responsive Vue 3 + Vite frontend prototype based on the supplied Figma frames.
-
-## Run locally
-
-```sh
-npm install
-npm run dev
-```
-
-Create a production build with `npm run build`.
-
-The prototype uses in-memory demonstration data. Navigation, archive/forum search, task answer submission, and forum replies work in the browser; it does not connect to a backend or provide real clinical answer evaluation.
 
 ## Publish to GitHub Pages
 
