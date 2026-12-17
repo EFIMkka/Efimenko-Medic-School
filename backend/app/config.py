@@ -37,7 +37,8 @@ def get_settings() -> Settings:
                 )
             )
         else:
-            database_url = "sqlite+aiosqlite:///./medic_school.db"
+            sqlite_path = os.getenv("SQLITE_DATABASE_PATH", "./medic_school.db")
+            database_url = f"sqlite+aiosqlite:///{sqlite_path}"
 
     return Settings(
         environment=environment,

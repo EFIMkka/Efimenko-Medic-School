@@ -19,6 +19,7 @@ from PIL import Image
 from sqlalchemy import delete
 
 from backend.app.cli import create_admin
+from backend.app.config import get_settings
 from backend.app.database import SessionFactory
 from backend.app.main import app
 from backend.app.models import Account, ForumComment, ForumTopic, Submission, Task
@@ -137,6 +138,16 @@ def test_cli_can_create_the_first_administrator(client: TestClient) -> None:
     assert login.status_code == 200
     assert login.json()["is_admin"] is True
     assert client.get("/api/admin/users").status_code == 200
+
+
+def test_docker_sqlite_database_uses_the_configured_persistent_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("MYSQL_HOST", raising=False)
+    monkeypatch.setenv("SQLITE_DATABASE_PATH", "/data/medic-school.db")
+
+    assert get_settings().database_url == "sqlite+aiosqlite:////data/medic-school.db"
 
 
 def test_answer_submission_profile_statistics_and_pdf(client: TestClient) -> None:

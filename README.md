@@ -25,17 +25,17 @@ docker compose exec backend python -m backend.app.cli set-password admin
 
 ## Развёртывание на Amvera
 
-Конфигурация `amvera.yml` использует Python runtime: приложение слушает внешний интерфейс на порту 80, а SQLite-файл размещён на постоянном диске `/data`. Изменения `amvera.yml` нужно отправить в репозиторий и заново развернуть приложение.
+Для полного сайта выберите в настройках сборки Amvera Docker/Dockerfile, укажите корневой `Dockerfile` и внутренний порт `80`. [Dockerfile](./Dockerfile) собирает Vue-интерфейс и Python API в один образ; Uvicorn слушает `0.0.0.0:80`. `amvera.yml` относится к отдельному Python-сценарию сборки и для Docker-сборки не нужен.
 
-Чтобы создать первого администратора в консоли запущенного приложения, выполните:
+В настройках приложения задайте `APP_ENV=production` и `SESSION_SECRET` — уникальную случайную строку длиной от 32 символов. По умолчанию контейнер сохраняет SQLite-базу в `/data/medic-school.db`; подключите постоянное хранилище Amvera к `/data`, иначе данные могут пропасть при пересоздании контейнера. Если используете MySQL, задайте `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE`, `MYSQL_USER` и `MYSQL_PASSWORD` вместо SQLite; база данных — отдельный сервис, она не запускается внутри Dockerfile. Для начальных данных импортируйте `database/medic-school.sql` в эту MySQL-базу.
+
+Для новой пустой базы создайте первого администратора в консоли запущенного Docker-контейнера:
 
 ```sh
-DATABASE_URL=sqlite+aiosqlite:////data/medic-school.db python -m backend.app.cli create-admin admin "Администратор"
+python -m backend.app.cli create-admin admin "Администратор"
 ```
 
-Введите и подтвердите пароль длиной не менее 12 символов в интерактивных запросах. База и созданный аккаунт сохраняются между перезапусками благодаря `/data`. Для локальной проверки той же команды до запуска приложения укажите `DATABASE_URL=sqlite+aiosqlite:///./medic_school.db`. Для production установите в настройках Amvera `APP_ENV=production` и `SESSION_SECRET` — уникальную случайную строку длиной от 32 символов.
-
-Python-конфигурация Amvera запускает API, но не собирает Vue: каталог `dist` исключён из Git. Для публикации полного сайта (интерфейса и API вместе) разверните проект в режиме Docker из корневого [Dockerfile](./Dockerfile), который собирает frontend и запускает приложение.
+Введите и подтвердите пароль длиной не менее 12 символов. Если база загружена из `database/medic-school.sql` и в ней уже есть учётная запись `admin`, задайте ей пароль командой `python -m backend.app.cli set-password admin`.
 
 ## Возможности
 
