@@ -1,37 +1,38 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { RouterView } from 'vue-router'
+import AccountDialog from './components/AccountDialog.vue'
 import NavigationSidebar from './components/NavigationSidebar.vue'
+import { api } from './api'
 import logo from '../figma-frames/img/logo.png'
 
 const menuOpen = ref(false)
-const profileOpen = ref(false)
-const profileName = ref('Фамилия Имя')
-const profilePatronymic = ref('Отчество')
-const draftName = ref(profileName.value)
-const draftPatronymic = ref(profilePatronymic.value)
+const accountMode = ref(null)
+const currentUser = ref(null)
 
-function openProfile() {
+function openAccount() {
   menuOpen.value = false
-  draftName.value = profileName.value
-  draftPatronymic.value = profilePatronymic.value
-  profileOpen.value = true
+  accountMode.value = currentUser.value ? 'profile' : 'login'
 }
 
-function saveProfile() {
-  profileName.value = draftName.value.trim() || 'Фамилия Имя'
-  profilePatronymic.value = draftPatronymic.value.trim() || 'Отчество'
-  profileOpen.value = false
+async function refreshUser() {
+  try {
+    currentUser.value = await api.me()
+  } catch {
+    currentUser.value = null
+  }
 }
+
+onMounted(refreshUser)
 </script>
 
 <template>
   <div class="app-shell">
     <aside class="desktop-sidebar">
       <NavigationSidebar
-        :profile-name="profileName"
-        :profile-patronymic="profilePatronymic"
-        @edit-profile="openProfile"
+        :current-user="currentUser"
+        @edit-profile="openAccount"
+        @sign-in="accountMode = 'login'"
       />
     </aside>
 
@@ -55,36 +56,32 @@ function saveProfile() {
     <div v-if="menuOpen" class="mobile-overlay" @click="menuOpen = false"></div>
     <aside v-if="menuOpen" id="mobile-navigation" class="mobile-sidebar">
       <NavigationSidebar
-        :profile-name="profileName"
-        :profile-patronymic="profilePatronymic"
+        :current-user="currentUser"
         @navigate="menuOpen = false"
-        @edit-profile="openProfile"
+        @edit-profile="openAccount"
+        @sign-in="accountMode = 'login'"
       />
     </aside>
 
     <main class="main-content" @click="menuOpen = false">
-      <RouterView />
+      <RouterView v-slot="{ Component }">
+        <component
+          :is="Component"
+          :current-user="currentUser"
+          @sign-in="accountMode = 'login'"
+          @user-updated="refreshUser"
+        />
+      </RouterView>
     </main>
 
-    <div v-if="profileOpen" class="dialog-backdrop" @click.self="profileOpen = false">
-      <form class="profile-dialog" @submit.prevent="saveProfile">
-        <button
-          class="dialog-close"
-          type="button"
-          aria-label="Закрыть"
-          @click="profileOpen = false"
-        >×</button>
-        <h2>Редактирование профиля</h2>
-        <label>
-          Имя
-          <input v-model="draftName" autocomplete="name" required />
-        </label>
-        <label>
-          Отчество
-          <input v-model="draftPatronymic" />
-        </label>
-        <button class="button button-primary" type="submit">Сохранить</button>
-      </form>
-    </div>
+    <AccountDialog
+      v-if="accountMode"
+      :mode="accountMode"
+      :current-user="currentUser"
+      @close="accountMode = null"
+      @authenticated="(user) => { currentUser = user; accountMode = null }"
+      @user-updated="refreshUser"
+      @logged-out="() => { currentUser = null; accountMode = null }"
+    />
   </div>
 </template>

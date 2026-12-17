@@ -1,18 +1,55 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { forumTopics } from '../data/mockData'
+import { api } from '../api'
 
+const props = defineProps({ currentUser: { type: Object, default: null } })
+const emit = defineEmits(['sign-in'])
 const search = ref('')
+const topics = ref([])
+const loading = ref(true)
+const creating = ref(false)
+const error = ref('')
+const feedback = ref('')
+const newTopic = reactive({ title: '', body: '' })
 const filteredTopics = computed(() => {
   const query = search.value.trim().toLocaleLowerCase('ru')
-  if (!query) return forumTopics
-  return forumTopics.filter((topic) =>
-    [topic.title, topic.author, topic.excerpt].some((value) =>
+  if (!query) return topics.value
+  return topics.value.filter((topic) =>
+    [topic.title, topic.author.full_name, topic.body].some((value) =>
       value.toLocaleLowerCase('ru').includes(query),
     ),
   )
 })
+
+async function loadTopics() {
+  try {
+    topics.value = await api.topics()
+  } catch (requestError) {
+    error.value = requestError.message
+  } finally {
+    loading.value = false
+  }
+}
+
+async function submitTopic() {
+  if (!props.currentUser) {
+    emit('sign-in')
+    return
+  }
+  error.value = ''
+  try {
+    await api.createTopic(newTopic)
+    Object.assign(newTopic, { title: '', body: '' })
+    creating.value = false
+    feedback.value = 'Тема опубликована.'
+    await loadTopics()
+  } catch (requestError) {
+    error.value = requestError.message
+  }
+}
+
+onMounted(loadTopics)
 </script>
 
 <template>
@@ -32,6 +69,20 @@ const filteredTopics = computed(() => {
       </label>
     </header>
 
+    <div class="forum-actions">
+      <button class="button button-primary" type="button" @click="creating = !creating">
+        {{ creating ? 'Отмена' : 'Новая тема' }}
+      </button>
+    </div>
+    <form v-if="creating" class="admin-form forum-create-form" @submit.prevent="submitTopic">
+      <label>Тема<input v-model="newTopic.title" maxlength="180" required /></label>
+      <label>Сообщение<textarea v-model="newTopic.body" maxlength="10000" rows="4" required /></label>
+      <button class="button button-primary" type="submit">Опубликовать тему</button>
+    </form>
+
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+    <p v-if="feedback" class="inline-feedback" role="status">{{ feedback }}</p>
+    <p v-if="loading" class="table-caption">Загрузка тем…</p>
     <div class="topic-grid">
       <RouterLink
         v-for="topic in filteredTopics"
@@ -41,14 +92,14 @@ const filteredTopics = computed(() => {
       >
         <div class="topic-card-heading">
           <h2>{{ topic.title }}</h2>
-          <time>{{ topic.date }}</time>
+          <time>{{ new Date(topic.created_at).toLocaleDateString('ru-RU') }}</time>
         </div>
-        <p class="topic-author">{{ topic.author }}</p>
-        <p class="topic-excerpt">{{ topic.excerpt }}</p>
-        <span class="topic-more">Подробнее</span>
+        <p class="topic-author">{{ topic.author.full_name }}</p>
+        <p class="topic-excerpt">{{ topic.body }}</p>
+        <span class="topic-more">{{ topic.comment_count }} ответов · Подробнее</span>
       </RouterLink>
-      <p v-if="filteredTopics.length === 0" class="empty-card">
-        По вашему запросу тем не найдено.
+      <p v-if="!loading && filteredTopics.length === 0" class="empty-card">
+        Тем пока нет. Создайте первую тему.
       </p>
     </div>
     <p class="table-caption">Показано тем: {{ filteredTopics.length }}</p>

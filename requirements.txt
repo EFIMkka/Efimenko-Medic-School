@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+sqlalchemy
+greenlet
+aiomysql
+aiosqlite
+cryptography
+itsdangerous
+python-multipart
+Pillow
+python-slugify
+reportlab

@@ -1,15 +1,18 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { taskArchive } from '../data/mockData'
+import { api } from '../api'
 
 const search = ref('')
 const selectedTopic = ref('')
-const topics = [...new Set(taskArchive.map((task) => task.topic))]
+const tasks = ref([])
+const loading = ref(true)
+const error = ref('')
+const topics = computed(() => [...new Set(tasks.value.map((task) => task.topic))])
 
 const filteredTasks = computed(() => {
   const query = search.value.trim().toLocaleLowerCase('ru')
-  return taskArchive.filter((task) => {
+  return tasks.value.filter((task) => {
     const matchesQuery =
       !query ||
       [task.id, task.title, task.topic].some((value) =>
@@ -17,6 +20,16 @@ const filteredTasks = computed(() => {
       )
     return matchesQuery && (!selectedTopic.value || task.topic === selectedTopic.value)
   })
+})
+
+onMounted(async () => {
+  try {
+    tasks.value = await api.tasks()
+  } catch (requestError) {
+    error.value = requestError.message
+  } finally {
+    loading.value = false
+  }
 })
 </script>
 
@@ -47,6 +60,8 @@ const filteredTasks = computed(() => {
       </label>
     </div>
 
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+    <p v-if="loading" class="table-caption">Загрузка задач…</p>
     <div class="table-scroll">
       <table class="data-table archive-table">
         <thead>
@@ -71,7 +86,7 @@ const filteredTasks = computed(() => {
               </RouterLink>
             </td>
             <td>{{ task.topic }}</td>
-            <td>{{ task.explanation ? 'Есть' : 'Нет' }}</td>
+            <td>{{ task.has_explanation ? 'Есть' : 'Нет' }}</td>
             <td>{{ task.difficulty }}%</td>
             <td>{{ task.solvability }}%</td>
             <td>{{ task.accepted }}</td>

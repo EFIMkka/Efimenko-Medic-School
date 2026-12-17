@@ -1,28 +1,61 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { taskArchive } from '../data/mockData'
+import { api } from '../api'
 
 const route = useRoute()
-const task = computed(
-  () => taskArchive.find((item) => item.id === Number(route.params.taskId)) ?? taskArchive[0],
-)
+const props = defineProps({ currentUser: { type: Object, default: null } })
+const emit = defineEmits(['sign-in'])
+
+const task = ref(null)
+const loading = ref(true)
+const error = ref('')
 const selectedOption = ref(null)
 const response = ref('')
 const responseEditor = ref(null)
 const feedback = ref('')
+const submitting = ref(false)
+const taskId = computed(() => Number(route.params.taskId))
 
-const options = ['Вариант 1', 'Вариант 2', 'Вариант 3', 'Вариант 4']
+async function loadTask() {
+  loading.value = true
+  error.value = ''
+  selectedOption.value = null
+  feedback.value = ''
+  try {
+    task.value = await api.task(taskId.value)
+  } catch (requestError) {
+    error.value = requestError.message
+  } finally {
+    loading.value = false
+  }
+}
 
-function submitAnswer() {
-  if (selectedOption.value === null && !response.value.trim()) {
-    feedback.value = 'Выберите вариант или напишите ответ.'
+async function submitAnswer() {
+  feedback.value = ''
+  error.value = ''
+  if (selectedOption.value === null) {
+    error.value = 'Выберите вариант ответа.'
     return
   }
-  feedback.value =
-    selectedOption.value === 1
-      ? 'Ответ принят. Проверка в этом прототипе демонстрационная.'
-      : 'Ответ отправлен. Проверка в этом прототипе демонстрационная.'
+  if (!props.currentUser) {
+    error.value = 'Войдите в аккаунт, чтобы отправить ответ.'
+    emit('sign-in')
+    return
+  }
+  submitting.value = true
+  try {
+    const result = await api.submitAnswer(taskId.value, selectedOption.value, response.value)
+    feedback.value = result.message
+    if (task.value) {
+      task.value.solved = result.is_correct
+      task.value.explanation = result.explanation
+    }
+  } catch (requestError) {
+    error.value = requestError.message
+  } finally {
+    submitting.value = false
+  }
 }
 
 async function wrapSelection(prefix, suffix = '') {
@@ -39,6 +72,9 @@ async function wrapSelection(prefix, suffix = '') {
   const selectionEnd = selected ? selectionStart + selected.length : selectionStart
   input.setSelectionRange(selectionStart, selectionEnd)
 }
+
+watch(taskId, loadTask)
+onMounted(loadTask)
 </script>
 
 <template>
@@ -47,32 +83,24 @@ async function wrapSelection(prefix, suffix = '') {
       <h1>Задача</h1>
     </header>
     <RouterLink class="button button-muted back-link" to="/archive">Вернуться</RouterLink>
+    <p v-if="loading" class="table-caption">Загрузка задачи…</p>
+    <p v-if="error" class="form-error" role="alert">{{ error }}</p>
 
-    <article class="task-content">
+    <article v-if="task" class="task-content">
       <div class="task-meta">
         <h2>{{ task.title }}</h2>
-        <time>18 января 13:15</time>
+        <time>{{ task.topic }}</time>
       </div>
       <div class="prose task-description">
-        <p>
-          Перед вами учебная задача по теме «{{ task.topic }}». Внимательно изучите
-          условия и выберите наиболее подходящий вариант ответа.
-        </p>
-        <p>
-          В клинических ситуациях важно учитывать исходные данные, задавать
-          уточняющие вопросы и обосновывать ход рассуждений. Используйте материалы
-          курса и при необходимости обсудите свой подход на форуме.
-        </p>
-        <p>
-          Это демонстрационный пример интерфейса. Текст и результат проверки не
-          являются медицинской рекомендацией или оценкой реального клинического
-          решения.
+        <p>{{ task.description }}</p>
+        <p v-if="task.explanation">
+          После отправки ответа система покажет результат и пояснение к задаче.
         </p>
       </div>
 
       <fieldset class="answer-options">
         <legend class="sr-only">Выберите вариант ответа</legend>
-        <label v-for="(option, index) in options" :key="option" class="answer-option">
+        <label v-for="(option, index) in task.options" :key="`${index}-${option}`" class="answer-option">
           <input v-model="selectedOption" type="radio" :value="index" />
           <span>{{ option }}</span>
         </label>
@@ -86,11 +114,9 @@ async function wrapSelection(prefix, suffix = '') {
           <button type="button" aria-label="Курсив" @click="wrapSelection('_', '_')">
             <em>I</em>
           </button>
-          <button type="button" aria-label="Маркированный список" @click="wrapSelection('- ')">
-            ≡
-          </button>
+          <button type="button" aria-label="Маркированный список" @click="wrapSelection('- ')">≡</button>
           <span class="toolbar-spacer"></span>
-          <span class="editor-hint">Демо-режим</span>
+          <span class="editor-hint">Пояснение к решению</span>
         </div>
         <label class="sr-only" for="task-response">Ваш комментарий к решению</label>
         <textarea
@@ -102,9 +128,12 @@ async function wrapSelection(prefix, suffix = '') {
         ></textarea>
         <div class="editor-footer">
           <p v-if="feedback" class="inline-feedback" role="status">{{ feedback }}</p>
-          <button class="button button-primary" type="submit">Отправить ответ</button>
+          <button class="button button-primary" type="submit" :disabled="submitting">
+            {{ submitting ? 'Отправка…' : 'Отправить ответ' }}
+          </button>
         </div>
       </form>
     </article>
+    <p v-if="feedback && task?.explanation" class="task-explanation">{{ task.explanation }}</p>
   </section>
 </template>

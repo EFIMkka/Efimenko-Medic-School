@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import AboutView from './views/AboutView.vue'
+import AdminView from './views/AdminView.vue'
 import ArchiveView from './views/ArchiveView.vue'
 import ForumView from './views/ForumView.vue'
 import SystemView from './views/SystemView.vue'
@@ -16,6 +17,7 @@ const router = createRouter({
     { path: '/archive', name: 'archive', component: ArchiveView },
     { path: '/system', name: 'system', component: SystemView },
     { path: '/task/:taskId', name: 'task', component: TaskView },
+    { path: '/admin', name: 'admin', component: AdminView },
     { path: '/forum', name: 'forum', component: ForumView },
     {
       path: '/forum/:topicId/answer',

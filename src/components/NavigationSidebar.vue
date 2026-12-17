@@ -4,11 +4,10 @@ import logo from '../../figma-frames/img/logo.png'
 import crystal from '../../figma-frames/img/crystal.png'
 
 defineProps({
-  profileName: { type: String, default: 'Фамилия Имя' },
-  profilePatronymic: { type: String, default: 'Отчество' },
+  currentUser: { type: Object, default: null },
 })
 
-defineEmits(['edit-profile', 'navigate'])
+defineEmits(['edit-profile', 'navigate', 'sign-in'])
 
 const groups = [
   {
@@ -51,13 +50,21 @@ const groups = [
     <section class="nav-card profile-card">
       <h2>Профиль</h2>
       <div class="profile-summary">
-        <span class="avatar" aria-hidden="true"></span>
-        <p>{{ profileName }}<br />{{ profilePatronymic }}</p>
+        <img v-if="currentUser?.avatar_url" class="avatar" :src="currentUser.avatar_url" alt="" />
+        <span v-else class="avatar" aria-hidden="true"></span>
+        <p>{{ currentUser?.full_name || 'Гость' }}<br />{{ currentUser?.username || 'Войдите в аккаунт' }}</p>
         <span class="rank"><img class="rank-gem" :src="crystal" alt="" /> Ур. 1</span>
       </div>
-      <button class="profile-edit" type="button" @click="$emit('edit-profile')">
-        Редактировать
+      <button
+        class="profile-edit"
+        type="button"
+        @click="$emit(currentUser ? 'edit-profile' : 'sign-in')"
+      >
+        {{ currentUser ? 'Личный кабинет' : 'Войти / регистрация' }}
       </button>
+      <RouterLink v-if="currentUser?.is_admin" class="profile-edit admin-link" to="/admin" @click="$emit('navigate')">
+        Панель администратора
+      </RouterLink>
     </section>
 
     <section
