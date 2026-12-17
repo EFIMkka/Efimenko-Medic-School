@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy import delete
 
+from backend.app.cli import create_admin
 from backend.app.database import SessionFactory
 from backend.app.main import app
 from backend.app.models import Account, ForumComment, ForumTopic, Submission, Task
@@ -116,6 +117,26 @@ def test_registration_session_csrf_and_privilege_boundaries(client: TestClient) 
         json={"title": "No token", "body": "Should be rejected."},
     )
     assert invalid_csrf.status_code == 403
+
+
+def test_cli_can_create_the_first_administrator(client: TestClient) -> None:
+    portal = client.portal
+    assert portal is not None
+    portal.call(
+        create_admin,
+        "first-admin",
+        "First Administrator",
+        "secure-first-admin-password",
+        "secure-first-admin-password",
+    )
+    login = client.post(
+        "/api/auth/login",
+        headers=csrf(client),
+        json={"username": "first-admin", "password": "secure-first-admin-password"},
+    )
+    assert login.status_code == 200
+    assert login.json()["is_admin"] is True
+    assert client.get("/api/admin/users").status_code == 200
 
 
 def test_answer_submission_profile_statistics_and_pdf(client: TestClient) -> None:

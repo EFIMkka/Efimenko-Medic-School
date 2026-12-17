@@ -1,0 +1,18 @@
+---
+meta:
+  environment: python
+  toolchain:
+    name: pip
+    version: 3.11
+build:
+  requirementsPath: requirements.txt
+  useCache: true
+run:
+  persistenceMount: /data
+  command: >-
+    sh -c 'export DATABASE_URL=sqlite+aiosqlite:////data/medic-school.db;
+    exec uvicorn backend.app.main:app --host 0.0.0.0 --port 80'
+  containerPort: 80
+  russianTrustedCa: false
+  singleton: true
+  zeroDowntime: false
