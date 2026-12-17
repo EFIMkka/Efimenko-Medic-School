@@ -4,6 +4,7 @@ import os
 import re
 import tempfile
 from collections.abc import Iterator
+from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from sqlalchemy import delete
 from backend.app.cli import create_admin
 from backend.app.config import get_settings
 from backend.app.database import SessionFactory
+from backend.app import main as main_module
 from backend.app.main import app
 from backend.app.models import Account, ForumComment, ForumTopic, Submission, Task
 
@@ -138,6 +140,56 @@ def test_cli_can_create_the_first_administrator(client: TestClient) -> None:
     assert login.status_code == 200
     assert login.json()["is_admin"] is True
     assert client.get("/api/admin/users").status_code == 200
+
+
+def test_bootstrap_environment_creates_or_resets_admin_password(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    portal = client.portal
+    assert portal is not None
+    bootstrap_settings = replace(
+        main_module.settings,
+        bootstrap_admin_password="secure-bootstrap-password",
+        bootstrap_admin_username="bootstrap-admin",
+        bootstrap_admin_full_name="Bootstrap Administrator",
+    )
+    monkeypatch.setattr(main_module, "settings", bootstrap_settings)
+    portal.call(main_module.bootstrap_seed_accounts)
+
+    login = client.post(
+        "/api/auth/login",
+        headers=csrf(client),
+        json={"username": "bootstrap-admin", "password": "secure-bootstrap-password"},
+    )
+    assert login.status_code == 200
+    assert login.json()["is_admin"] is True
+
+    monkeypatch.setattr(
+        main_module,
+        "settings",
+        replace(bootstrap_settings, bootstrap_admin_password="another-bootstrap-password"),
+    )
+    portal.call(main_module.bootstrap_seed_accounts)
+    reset_login = client.post(
+        "/api/auth/login",
+        headers=csrf(client),
+        json={"username": "bootstrap-admin", "password": "another-bootstrap-password"},
+    )
+    assert reset_login.status_code == 200
+
+    monkeypatch.setattr(
+        main_module,
+        "settings",
+        replace(bootstrap_settings, bootstrap_admin_password=None),
+    )
+    portal.call(main_module.bootstrap_seed_accounts)
+    persisted_login = client.post(
+        "/api/auth/login",
+        headers=csrf(client),
+        json={"username": "bootstrap-admin", "password": "another-bootstrap-password"},
+    )
+    assert persisted_login.status_code == 200
 
 
 def test_docker_sqlite_database_uses_the_configured_persistent_path(
@@ -321,7 +373,7 @@ def test_mysql_dump_contains_the_requested_demo_dataset() -> None:
     assert len(insert_rows("tasks")) == 10
     assert len(insert_rows("forum_topics")) == 3
     assert len(insert_rows("forum_comments")) == 6
-    assert "'admin', '!set-a-password-before-first-login'" in accounts_statement.group(0)
+    assert re.search(r"^\s*\(\d+,\s*'admin',", accounts_statement.group(0), re.MULTILINE)
 
     submissions_statement = re.search(r"INSERT INTO submissions .*?;\s", dump, flags=re.DOTALL)
     assert submissions_statement is not None

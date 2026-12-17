@@ -34,6 +34,8 @@ services:
       MYSQL_USER: ${MYSQL_USER:-medic_school}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-local-only-change-app-database-password}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
+      BOOTSTRAP_ADMIN_FULL_NAME: ${BOOTSTRAP_ADMIN_FULL_NAME:-Администратор Medical School}
       DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-}
     ports:
       - "${APP_PORT:-8000}:8000"

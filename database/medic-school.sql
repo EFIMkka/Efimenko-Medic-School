@@ -81,12 +81,12 @@ CREATE TABLE IF NOT EXISTS forum_comments (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO accounts (id, username, password_hash, full_name, bio, is_admin, is_active) VALUES
-  (1, 'admin', '!set-a-password-before-first-login', 'Администратор Medical School', 'Администратор учебной платформы.', TRUE, TRUE),
-  (2, 'anna', '!set-a-password-before-first-login', 'Анна Смирнова', 'Интересуюсь клиническими задачами.', FALSE, TRUE),
-  (3, 'boris', '!set-a-password-before-first-login', 'Борис Иванов', 'Изучаю диагностику и доказательную медицину.', FALSE, TRUE),
-  (4, 'vera', '!set-a-password-before-first-login', 'Вера Петрова', 'Участник учебного сообщества.', FALSE, TRUE),
-  (5, 'dmitry', '!set-a-password-before-first-login', 'Дмитрий Соколов', 'Практикуюсь в разборе учебных случаев.', FALSE, TRUE),
-  (6, 'elena', '!set-a-password-before-first-login', 'Елена Кузнецова', 'Изучаю материалы Medical School.', FALSE, TRUE);
+  (1, 'admin', 'MedicAdmin2026', 'Администратор Medical School', 'Администратор учебной платформы.', TRUE, TRUE),
+  (2, 'anna', '123456', 'Анна Смирнова', 'Интересуюсь клиническими задачами.', FALSE, TRUE),
+  (3, 'boris', '123456', 'Борис Иванов', 'Изучаю диагностику и доказательную медицину.', FALSE, TRUE),
+  (4, 'vera', '123456', 'Вера Петрова', 'Участник учебного сообщества.', FALSE, TRUE),
+  (5, 'dmitry', '123456', 'Дмитрий Соколов', 'Практикуюсь в разборе учебных случаев.', FALSE, TRUE),
+  (6, 'elena', '123456', 'Елена Кузнецова', 'Изучаю материалы Medical School.', FALSE, TRUE);
 
 INSERT INTO tasks
   (id, title, topic, description, options, correct_answer, explanation, difficulty, solvability)

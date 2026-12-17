@@ -2,11 +2,13 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from pathlib import Path
+import re
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from starlette.middleware.sessions import SessionMiddleware
 
 from .api import router
@@ -21,13 +23,45 @@ settings = get_settings()
 async def bootstrap_seed_accounts() -> None:
     if not settings.bootstrap_admin_password and not settings.demo_user_password:
         return
+    admin_password = settings.bootstrap_admin_password
+    if admin_password:
+        if len(admin_password) < 12:
+            raise RuntimeError("BOOTSTRAP_ADMIN_PASSWORD must contain at least 12 characters.")
+        admin_username = settings.bootstrap_admin_username.strip().lower()
+        if not re.fullmatch(r"[a-zA-Z0-9_.-]{3,32}", admin_username):
+            raise RuntimeError("BOOTSTRAP_ADMIN_USERNAME must contain 3–32 valid username characters.")
+        admin_full_name = settings.bootstrap_admin_full_name.strip()
+        if not admin_full_name or len(admin_full_name) > 120:
+            raise RuntimeError("BOOTSTRAP_ADMIN_FULL_NAME must contain 1–120 characters.")
+
     async with SessionFactory() as db:
-        admin = await db.get(Account, 1)
-        if admin and admin.is_admin and admin.password_hash.startswith("!"):
-            if settings.bootstrap_admin_password:
-                if len(settings.bootstrap_admin_password) < 12:
-                    raise RuntimeError("BOOTSTRAP_ADMIN_PASSWORD must contain at least 12 characters.")
-                admin.password_hash = hash_password(settings.bootstrap_admin_password)
+        if admin_password:
+            admin = await db.scalar(
+                select(Account).where(Account.username == admin_username)
+            )
+            if admin is None:
+                admin = Account(
+                    username=admin_username,
+                    password_hash=hash_password(admin_password),
+                    full_name=admin_full_name,
+                    is_admin=True,
+                    is_active=True,
+                )
+                db.add(admin)
+                try:
+                    await db.flush()
+                except IntegrityError as exc:
+                    await db.rollback()
+                    admin = await db.scalar(
+                        select(Account).where(Account.username == admin_username)
+                    )
+                    if admin is None:
+                        raise RuntimeError("Could not create the bootstrap administrator account.") from exc
+            if not admin.is_admin:
+                raise RuntimeError(
+                    "BOOTSTRAP_ADMIN_USERNAME belongs to a non-administrator account."
+                )
+            admin.password_hash = hash_password(admin_password)
         if settings.demo_user_password:
             if len(settings.demo_user_password) < 12:
                 raise RuntimeError("DEMO_USER_PASSWORD must contain at least 12 characters.")

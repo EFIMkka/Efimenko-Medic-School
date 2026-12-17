@@ -13,6 +13,8 @@ class Settings:
     session_https_only: bool
     database_url: str
     bootstrap_admin_password: str | None
+    bootstrap_admin_username: str
+    bootstrap_admin_full_name: str
     demo_user_password: str | None
     max_avatar_bytes: int = 2 * 1024 * 1024
 
@@ -46,6 +48,11 @@ def get_settings() -> Settings:
         session_https_only=environment == "production",
         database_url=database_url,
         bootstrap_admin_password=os.getenv("BOOTSTRAP_ADMIN_PASSWORD") or None,
+        bootstrap_admin_username=os.getenv("BOOTSTRAP_ADMIN_USERNAME", "admin"),
+        bootstrap_admin_full_name=os.getenv(
+            "BOOTSTRAP_ADMIN_FULL_NAME",
+            "Администратор Medical School",
+        ),
         demo_user_password=os.getenv("DEMO_USER_PASSWORD") or None,
     )
 
