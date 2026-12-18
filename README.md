@@ -33,6 +33,15 @@ docker compose exec backend python -m backend.app.cli set-password admin
 
 Если база импортирована из `database/medic-school.sql`, используйте имя `admin` или задайте пароль существующей учётной записи командой `python -m backend.app.cli set-password admin` в консоли контейнера.
 
+## SEO и индексация
+
+Публичный сайт использует обычные адреса без `#`; Amvera отдаёт приложение для прямых запросов ко вложенным маршрутам, а workflow GitHub Pages публикует `404.html` для SPA-fallback. При собственном домене задайте `PUBLIC_SITE_URL` в runtime-переменных Amvera и `VITE_PUBLIC_SITE_URL` в Docker build arguments (оба — только origin, без завершающего слеша). Они определяют canonical URL, `robots.txt`, sitemap и адрес превью-изображения.
+
+- Проверьте `https://efimenko-wp-2026-efimkka.msk1.amvera.tech/robots.txt` и `/sitemap.xml`. Amvera sitemap включает публичные разделы, статьи и темы форума из базы данных.
+- Индексируются главная, правила, архив, рейтинг, форум и статьи. Задачи, админ-раздел, состояние системы и форма ответа отмечены `noindex` и не включаются в sitemap.
+- Заголовки страниц, описания, canonical, Open Graph и X/Twitter метатеги обновляются при навигации. Публичные карточки статей и обсуждений используют их собственный заголовок и краткое описание.
+- Для первичной индексации добавьте домен в Google Search Console или Яндекс Вебмастер и отправьте URL `/sitemap.xml`. GitHub Pages — только frontend; динамические статьи и темы в его статическом sitemap не перечисляются.
+
 ## Возможности
 
 - Регистрация и вход с безопасными подписанными сессиями; защита изменяющих запросов CSRF-токеном.

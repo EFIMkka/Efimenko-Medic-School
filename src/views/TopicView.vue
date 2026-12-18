@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { api } from '../api'
+import { setPageMetadata } from '../seo'
 
 const route = useRoute()
 const props = defineProps({ currentUser: { type: Object, default: null } })
@@ -19,8 +20,21 @@ async function loadTopic() {
   error.value = ''
   try {
     topic.value = await api.topic(topicId.value)
+    const description = topic.value.body.replace(/\s+/g, ' ').trim()
+    setPageMetadata({
+      title: `${topic.value.title} — форум Medical School`,
+      description:
+        description.length > 160 ? `${description.slice(0, 157).trimEnd()}…` : description,
+      path: route.path,
+    })
   } catch (requestError) {
     error.value = requestError.message
+    setPageMetadata({
+      title: 'Обсуждение не найдено — Medical School',
+      description: 'Запрошенное обсуждение форума не найдено.',
+      path: route.path,
+      robots: 'noindex, nofollow',
+    })
   } finally {
     loading.value = false
   }

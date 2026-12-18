@@ -16,6 +16,7 @@ class Settings:
     bootstrap_admin_username: str
     bootstrap_admin_full_name: str
     demo_user_password: str | None
+    public_site_url: str
     max_avatar_bytes: int = 2 * 1024 * 1024
 
 
@@ -54,6 +55,10 @@ def get_settings() -> Settings:
             "Администратор Medical School",
         ),
         demo_user_password=os.getenv("DEMO_USER_PASSWORD") or None,
+        public_site_url=os.getenv(
+            "PUBLIC_SITE_URL",
+            "https://efimenko-wp-2026-efimkka.msk1.amvera.tech",
+        ).rstrip("/"),
     )
 
 

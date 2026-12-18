@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '../api'
+import { setPageMetadata } from '../seo'
 
 const props = defineProps({
   currentUser: { type: Object, default: null },
@@ -28,12 +29,28 @@ async function loadArticles() {
   try {
     if (props.detail) {
       article.value = await api.article(articleId.value)
+      const description = article.value.body.replace(/\s+/g, ' ').trim()
+      setPageMetadata({
+        title: `${article.value.title} — Medical School`,
+        description:
+          description.length > 160 ? `${description.slice(0, 157).trimEnd()}…` : description,
+        path: route.path,
+        type: 'article',
+      })
     } else {
       articles.value = await api.articles()
     }
   } catch (requestError) {
     error.value = requestError.message
     article.value = null
+    if (props.detail) {
+      setPageMetadata({
+        title: 'Статья не найдена — Medical School',
+        description: 'Запрошенная статья не найдена.',
+        path: route.path,
+        robots: 'noindex, nofollow',
+      })
+    }
   } finally {
     loading.value = false
   }

@@ -1,5 +1,7 @@
 FROM node:22-alpine AS frontend
 WORKDIR /workspace
+ARG VITE_PUBLIC_SITE_URL=https://efimenko-wp-2026-efimkka.msk1.amvera.tech
+ENV VITE_PUBLIC_SITE_URL=${VITE_PUBLIC_SITE_URL}
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .

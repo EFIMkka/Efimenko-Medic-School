@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
+from xml.etree import ElementTree
 
 os.environ["APP_ENV"] = "test"
 os.environ["SESSION_SECRET"] = "test-session-secret-with-more-than-thirty-two-characters"
@@ -345,6 +346,69 @@ def test_rating_returns_ten_active_non_admin_students_by_solved_tasks(client: Te
     assert [entry["rank"] for entry in ranking] == list(range(1, 11))
     assert "ranking-admin" not in {entry["username"] for entry in ranking}
     assert "inactive-student" not in {entry["username"] for entry in ranking}
+
+
+def test_robots_and_sitemap_list_only_public_crawlable_routes(client: TestClient) -> None:
+    deep_link = client.get("/info/articles/1")
+    assert deep_link.status_code == 200
+    assert deep_link.headers["content-type"].startswith("text/html")
+    assert "<title>Как системно разбирать клинический случай — Medical School</title>" in deep_link.text
+    assert 'content="https://efimenko-wp-2026-efimkka.msk1.amvera.tech/info/articles/1"' in deep_link.text
+    private_task = client.get("/task/1")
+    assert private_task.headers["x-robots-tag"] == "noindex, nofollow"
+    assert '<meta name="robots" content="noindex, nofollow" />' in private_task.text
+    assert client.get("/favicon.png").headers["content-type"] == "image/png"
+    assert client.get("/og-image.png").headers["content-type"] == "image/png"
+
+    topic = client.post(
+        "/api/forum/topics",
+        headers=csrf(client),
+        json={"title": "Публичная тема", "body": "Проверка доступной поисковикам темы форума."},
+    )
+    assert topic.status_code == 401
+    register(client)
+    topic = client.post(
+        "/api/forum/topics",
+        headers=csrf(client),
+        json={"title": "Публичная тема", "body": "Проверка доступной поисковикам темы форума."},
+    )
+    assert topic.status_code == 201
+    article = client.post(
+        "/api/articles",
+        headers=csrf(client),
+        json={
+            "title": "Публичная статья",
+            "body": "Материал для проверки попадания пользовательских статей в карту сайта.",
+        },
+    )
+    assert article.status_code == 201
+
+    article_id = client.get("/api/articles").json()[0]["id"]
+    robots = client.get("/robots.txt")
+    assert robots.status_code == 200
+    assert "Sitemap: https://efimenko-wp-2026-efimkka.msk1.amvera.tech/sitemap.xml" in robots.text
+    assert "Disallow: /api/" in robots.text
+
+    sitemap = client.get("/sitemap.xml")
+    assert sitemap.status_code == 200
+    assert sitemap.headers["content-type"].startswith("application/xml")
+    root = ElementTree.fromstring(sitemap.content)
+    urls = {
+        node.text
+        for node in root.findall(".//{http://www.sitemaps.org/schemas/sitemap/0.9}loc")
+        if node.text
+    }
+    assert "https://efimenko-wp-2026-efimkka.msk1.amvera.tech/info/articles" in urls
+    assert f"https://efimenko-wp-2026-efimkka.msk1.amvera.tech/info/articles/{article_id}" in urls
+    assert (
+        f"https://efimenko-wp-2026-efimkka.msk1.amvera.tech/forum/{topic.json()['id']}"
+        in urls
+    )
+    assert (
+        f"https://efimenko-wp-2026-efimkka.msk1.amvera.tech/info/articles/{article.json()['id']}"
+        in urls
+    )
+    assert not any("#" in url or "/task/" in url or "/admin" in url for url in urls)
 
 
 def test_answer_submission_profile_statistics_and_pdf(client: TestClient) -> None:

@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://efimenko-wp-2026-efimkka.msk1.amvera.tech/sitemap.xml
