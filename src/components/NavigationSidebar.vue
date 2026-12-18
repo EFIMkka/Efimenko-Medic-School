@@ -25,17 +25,11 @@ const groups = [
       { label: 'Архив задач', to: '/archive' },
       { label: 'Состояние системы', to: '/system' },
       { label: 'Рейтинг', to: '/info/rating' },
-      { label: 'Курсы', to: '/info/courses' },
     ],
   },
   {
     title: 'Методичка',
-    links: [
-      { label: 'Новичкам', to: '/info/beginners' },
-      { label: 'Статьи', to: '/info/articles' },
-      { label: 'Ссылки', to: '/info/links' },
-      { label: 'Работа в системе', to: '/info/help' },
-    ],
+    links: [{ label: 'Статьи', to: '/info/articles' }],
   },
 ]
 </script>

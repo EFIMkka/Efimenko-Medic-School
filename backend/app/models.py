@@ -53,6 +53,10 @@ class Account(Base):
     comments: Mapped[list[ForumComment]] = relationship(
         back_populates="author", cascade="all, delete-orphan"
     )
+    articles: Mapped[list[Article]] = relationship(back_populates="author")
+    article_comments: Mapped[list[ArticleComment]] = relationship(
+        back_populates="author", cascade="all, delete-orphan"
+    )
 
 
 class Task(Base):
@@ -134,6 +138,40 @@ class ForumComment(Base):
 
     topic: Mapped[ForumTopic] = relationship(back_populates="comments")
     author: Mapped[Account] = relationship(back_populates="comments")
+
+
+class Article(Base):
+    __tablename__ = "articles"
+
+    id: Mapped[int] = mapped_column(ID_TYPE, primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(String(180), index=True)
+    body: Mapped[str] = mapped_column(Text)
+    author_id: Mapped[int | None] = mapped_column(
+        ForeignKey("accounts.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    author: Mapped[Account | None] = relationship(back_populates="articles")
+    comments: Mapped[list[ArticleComment]] = relationship(
+        back_populates="article", cascade="all, delete-orphan"
+    )
+
+
+class ArticleComment(Base):
+    __tablename__ = "article_comments"
+
+    id: Mapped[int] = mapped_column(ID_TYPE, primary_key=True, autoincrement=True)
+    article_id: Mapped[int] = mapped_column(
+        ForeignKey("articles.id", ondelete="CASCADE"), index=True
+    )
+    author_id: Mapped[int] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), index=True
+    )
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    article: Mapped[Article] = relationship(back_populates="comments")
+    author: Mapped[Account] = relationship(back_populates="article_comments")
 
 
 def account_to_dict(account: Account) -> dict[str, Any]:

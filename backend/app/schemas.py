@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Username = Annotated[str, Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_.-]+$")]
 Password = Annotated[str, Field(min_length=12, max_length=128)]
@@ -117,3 +117,55 @@ class SubmissionOut(BaseModel):
     selected_option: int
     is_correct: bool
     submitted_at: datetime
+
+
+class ArticleInput(BaseModel):
+    title: Annotated[str, Field(min_length=5, max_length=180)]
+    body: Annotated[str, Field(min_length=30, max_length=20_000)]
+
+    @field_validator("title", "body")
+    @classmethod
+    def content_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Content must not be blank.")
+        return value
+
+
+class ArticleCommentInput(BaseModel):
+    body: Annotated[str, Field(min_length=1, max_length=10_000)]
+
+    @field_validator("body")
+    @classmethod
+    def comment_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Comment must not be blank.")
+        return value
+
+
+class ArticleCommentOut(BaseModel):
+    id: int
+    body: str
+    created_at: datetime
+    author: UserOut
+
+
+class ArticleOut(BaseModel):
+    id: int
+    title: str
+    body: str
+    created_at: datetime
+    author: UserOut | None
+    comment_count: int
+
+
+class ArticleDetailOut(ArticleOut):
+    comments: list[ArticleCommentOut]
+
+
+class RatingEntryOut(BaseModel):
+    rank: int
+    full_name: str
+    username: str
+    solved_count: int

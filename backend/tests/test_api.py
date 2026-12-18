@@ -24,7 +24,15 @@ from backend.app.config import get_settings
 from backend.app.database import SessionFactory
 from backend.app import main as main_module
 from backend.app.main import app
-from backend.app.models import Account, ForumComment, ForumTopic, Submission, Task
+from backend.app.models import (
+    Account,
+    Article,
+    ArticleComment,
+    ForumComment,
+    ForumTopic,
+    Submission,
+    Task,
+)
 
 
 @pytest.fixture
@@ -33,12 +41,21 @@ def client() -> Iterator[TestClient]:
         portal = test_client.portal
         assert portal is not None
         portal.call(clear_database)
+        portal.call(main_module.seed_initial_articles)
         yield test_client
 
 
 async def clear_database() -> None:
     async with SessionFactory() as db:
-        for model in (ForumComment, ForumTopic, Submission, Task, Account):
+        for model in (
+            ArticleComment,
+            Article,
+            ForumComment,
+            ForumTopic,
+            Submission,
+            Task,
+            Account,
+        ):
             await db.execute(delete(model))
         await db.commit()
 
@@ -200,6 +217,134 @@ def test_docker_sqlite_database_uses_the_configured_persistent_path(
     monkeypatch.setenv("SQLITE_DATABASE_PATH", "/data/medic-school.db")
 
     assert get_settings().database_url == "sqlite+aiosqlite:////data/medic-school.db"
+
+
+def test_articles_are_seeded_and_support_authoring_and_comments(client: TestClient) -> None:
+    seeded = client.get("/api/articles")
+    assert seeded.status_code == 200
+    assert len(seeded.json()) == 3
+    assert all(article["comment_count"] == 0 for article in seeded.json())
+
+    unauthorized = client.post(
+        "/api/articles",
+        headers=csrf(client),
+        json={
+            "title": "Unauthenticated article",
+            "body": "This article should require a logged-in user to publish.",
+        },
+    )
+    assert unauthorized.status_code == 401
+
+    register(client)
+    created = client.post(
+        "/api/articles",
+        headers=csrf(client),
+        json={
+            "title": "Мой учебный разбор",
+            "body": "Это подробный учебный материал, написанный участником сообщества.",
+        },
+    )
+    assert created.status_code == 201
+    assert created.json()["author"]["username"] == "learner"
+
+    article_id = seeded.json()[0]["id"]
+    comment = client.post(
+        f"/api/articles/{article_id}/comments",
+        headers=csrf(client),
+        json={"body": "Спасибо за полезный разбор!"},
+    )
+    assert comment.status_code == 201
+    detail = client.get(f"/api/articles/{article_id}")
+    assert detail.status_code == 200
+    assert detail.json()["comment_count"] == 1
+    assert detail.json()["comments"][0]["body"] == "Спасибо за полезный разбор!"
+
+
+async def add_rank_data() -> None:
+    async with SessionFactory() as db:
+        accounts = [
+            Account(
+                username=f"student-{index:02}",
+                password_hash="!disabled",
+                full_name=f"Ученик {index:02}",
+                bio="",
+                is_active=True,
+                is_admin=False,
+            )
+            for index in range(1, 13)
+        ]
+        admin = Account(
+            username="ranking-admin",
+            password_hash="!disabled",
+            full_name="Администратор рейтинга",
+            bio="",
+            is_active=True,
+            is_admin=True,
+        )
+        inactive = Account(
+            username="inactive-student",
+            password_hash="!disabled",
+            full_name="Неактивный ученик",
+            bio="",
+            is_active=False,
+            is_admin=False,
+        )
+        tasks = [
+            Task(
+                title=f"Рейтинговая задача {index}",
+                topic="Тесты",
+                description="Тестовая задача.",
+                options=["Да", "Нет"],
+                correct_answer=0,
+                explanation="",
+                difficulty=1,
+                solvability=50,
+            )
+            for index in range(12)
+        ]
+        db.add_all([*accounts, admin, inactive, *tasks])
+        await db.flush()
+        db.add_all(
+            Submission(
+                account_id=account.id,
+                task_id=task.id,
+                selected_option=0,
+                response_text="",
+                is_correct=True,
+            )
+            for account, task in [
+                (account, task)
+                for count, account in enumerate(accounts, start=1)
+                for task in tasks[:count]
+            ]
+        )
+        db.add_all(
+            Submission(
+                account_id=account.id,
+                task_id=task.id,
+                selected_option=0,
+                response_text="",
+                is_correct=True,
+            )
+            for account in (admin, inactive)
+            for task in tasks
+        )
+        await db.commit()
+
+
+def test_rating_returns_ten_active_non_admin_students_by_solved_tasks(client: TestClient) -> None:
+    portal = client.portal
+    assert portal is not None
+    portal.call(add_rank_data)
+
+    response = client.get("/api/rating")
+    assert response.status_code == 200
+    ranking = response.json()
+    assert len(ranking) == 10
+    assert [entry["solved_count"] for entry in ranking] == list(range(12, 2, -1))
+    assert [entry["rank"] for entry in ranking] == list(range(1, 11))
+    assert "ranking-admin" not in {entry["username"] for entry in ranking}
+    assert "inactive-student" not in {entry["username"] for entry in ranking}
 
 
 def test_answer_submission_profile_statistics_and_pdf(client: TestClient) -> None:

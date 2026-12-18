@@ -1144,6 +1144,160 @@ textarea:focus-visible {
   clip-path: inset(50%);
 }
 
+.rules-content h2,
+.article-comments h2 {
+  margin: 20px 0 7px;
+  color: #343a37;
+  font-size: 15px;
+}
+
+.rating-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rating-row {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e6ece8;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.rating-place {
+  color: var(--brand-dark);
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.rating-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.rating-count,
+.article-card-meta,
+.article-read-more {
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.article-list {
+  display: grid;
+  gap: 12px;
+}
+
+.article-card,
+.article-detail,
+.article-comment {
+  padding: 16px;
+  border: 1px solid #e6ece8;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.article-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.article-card h2 {
+  margin: 9px 0;
+  font-size: 16px;
+}
+
+.article-card h2 a,
+.article-read-more {
+  color: var(--brand-dark);
+  text-decoration: none;
+}
+
+.article-card h2 a:hover,
+.article-read-more:hover {
+  text-decoration: underline;
+}
+
+.article-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0 0 10px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.article-form {
+  margin-bottom: 14px;
+}
+
+.article-form textarea,
+.article-comment-form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.article-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.article-body {
+  margin-top: 16px;
+  white-space: pre-line;
+}
+
+.article-comments {
+  display: grid;
+  gap: 9px;
+  margin-top: 18px;
+}
+
+.article-comments h2 {
+  margin: 0 0 2px;
+}
+
+.article-comment p {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.article-comment-form {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.article-comment-form textarea {
+  width: 100%;
+}
+
 @media (max-width: 1050px) {
   :root {
     --sidebar-width: 188px;

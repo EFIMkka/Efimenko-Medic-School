@@ -28,15 +28,30 @@ from sqlalchemy.orm import selectinload
 from .config import get_settings
 from .database import get_db
 from .dependencies import administrator, current_account, optional_account, require_csrf
-from .models import Account, ForumComment, ForumTopic, Submission, Task, account_to_dict
+from .models import (
+    Account,
+    Article,
+    ArticleComment,
+    ForumComment,
+    ForumTopic,
+    Submission,
+    Task,
+    account_to_dict,
+)
 from .schemas import (
     AdminRegistrationInput,
+    ArticleCommentInput,
+    ArticleCommentOut,
+    ArticleDetailOut,
+    ArticleInput,
+    ArticleOut,
     ForumCommentInput,
     ForumCommentOut,
     ForumTopicDetailOut,
     ForumTopicInput,
     ForumTopicOut,
     LoginInput,
+    RatingEntryOut,
     RegistrationInput,
     SubmissionOut,
     TaskAdminOut,
@@ -111,6 +126,23 @@ async def topic_out(db: AsyncSession, topic: ForumTopic) -> ForumTopicOut:
         body=topic.body,
         created_at=topic.created_at,
         author=user_out(topic.author),
+        comment_count=count,
+    )
+
+
+async def article_out(db: AsyncSession, article: Article) -> ArticleOut:
+    count = int(
+        await db.scalar(
+            select(func.count(ArticleComment.id)).where(ArticleComment.article_id == article.id)
+        )
+        or 0
+    )
+    return ArticleOut(
+        id=article.id,
+        title=article.title,
+        body=article.body,
+        created_at=article.created_at,
+        author=user_out(article.author) if article.author else None,
         comment_count=count,
     )
 
@@ -359,6 +391,121 @@ async def download_statistics(
         content=buffer.getvalue(),
         media_type="application/pdf",
         headers={"Content-Disposition": 'attachment; filename="medic-school-statistics.pdf"'},
+    )
+
+
+@router.get("/rating", response_model=list[RatingEntryOut])
+async def get_rating(db: AsyncSession = Depends(get_db)) -> list[RatingEntryOut]:
+    solved_count = func.count(Submission.task_id)
+    rows = (
+        await db.execute(
+            select(Account.full_name, Account.username, solved_count.label("solved_count"))
+            .join(Submission, Submission.account_id == Account.id)
+            .where(
+                Account.is_active.is_(True),
+                Account.is_admin.is_(False),
+                Submission.is_correct.is_(True),
+            )
+            .group_by(Account.id, Account.full_name, Account.username)
+            .order_by(solved_count.desc(), Account.full_name, Account.id)
+            .limit(10)
+        )
+    ).all()
+    return [
+        RatingEntryOut(
+            rank=rank,
+            full_name=full_name,
+            username=username,
+            solved_count=count,
+        )
+        for rank, (full_name, username, count) in enumerate(rows, start=1)
+    ]
+
+
+@router.get("/articles", response_model=list[ArticleOut])
+async def list_articles(db: AsyncSession = Depends(get_db)) -> list[ArticleOut]:
+    articles = (
+        await db.scalars(
+            select(Article)
+            .options(selectinload(Article.author))
+            .order_by(Article.created_at.desc(), Article.id.desc())
+        )
+    ).all()
+    return [await article_out(db, article) for article in articles]
+
+
+@router.post("/articles", response_model=ArticleOut, status_code=status.HTTP_201_CREATED)
+async def create_article(
+    payload: ArticleInput,
+    _: Annotated[None, Depends(require_csrf)],
+    account: Account = Depends(current_account),
+    db: AsyncSession = Depends(get_db),
+) -> ArticleOut:
+    article = Article(
+        title=payload.title.strip(),
+        body=payload.body.strip(),
+        author=account,
+    )
+    db.add(article)
+    await db.commit()
+    await db.refresh(article)
+    return await article_out(db, article)
+
+
+@router.get("/articles/{article_id}", response_model=ArticleDetailOut)
+async def get_article(article_id: int, db: AsyncSession = Depends(get_db)) -> ArticleDetailOut:
+    article = await db.scalar(
+        select(Article)
+        .where(Article.id == article_id)
+        .options(
+            selectinload(Article.author),
+            selectinload(Article.comments).selectinload(ArticleComment.author),
+        )
+    )
+    if article is None:
+        raise HTTPException(status_code=404, detail="Article not found.")
+    base = await article_out(db, article)
+    comments = [
+        ArticleCommentOut(
+            id=comment.id,
+            body=comment.body,
+            created_at=comment.created_at,
+            author=user_out(comment.author),
+        )
+        for comment in sorted(article.comments, key=lambda item: (item.created_at, item.id))
+    ]
+    return ArticleDetailOut(**base.model_dump(), comments=comments)
+
+
+@router.post(
+    "/articles/{article_id}/comments",
+    response_model=ArticleCommentOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_article_comment(
+    article_id: int,
+    payload: ArticleCommentInput,
+    _: Annotated[None, Depends(require_csrf)],
+    account: Account = Depends(current_account),
+    db: AsyncSession = Depends(get_db),
+) -> ArticleCommentOut:
+    article = await db.get(Article, article_id)
+    if article is None:
+        raise HTTPException(status_code=404, detail="Article not found.")
+    comment = ArticleComment(
+        article_id=article.id,
+        author_id=account.id,
+        body=payload.body.strip(),
+        author=account,
+    )
+    db.add(comment)
+    await db.commit()
+    await db.refresh(comment)
+    return ArticleCommentOut(
+        id=comment.id,
+        body=comment.body,
+        created_at=comment.created_at,
+        author=user_out(account),
     )
 
 

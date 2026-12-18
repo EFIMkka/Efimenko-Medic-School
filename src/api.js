@@ -69,6 +69,15 @@ export const api = {
       body: comment,
     }),
   profileSubmissions: () => request('/profile/submissions'),
+  rating: () => request('/rating'),
+  articles: () => request('/articles'),
+  article: (articleId) => request(`/articles/${encodeURIComponent(articleId)}`),
+  createArticle: (article) => request('/articles', { method: 'POST', body: article }),
+  createArticleComment: (articleId, comment) =>
+    request(`/articles/${encodeURIComponent(articleId)}/comments`, {
+      method: 'POST',
+      body: comment,
+    }),
   adminUsers: () => request('/admin/users'),
   adminTasks: () => request('/admin/tasks'),
   adminTopics: () => request('/admin/topics'),

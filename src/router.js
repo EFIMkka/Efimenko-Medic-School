@@ -1,6 +1,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import AboutView from './views/AboutView.vue'
 import AdminView from './views/AdminView.vue'
+import ArticlesView from './views/ArticlesView.vue'
 import ArchiveView from './views/ArchiveView.vue'
 import ForumView from './views/ForumView.vue'
 import SystemView from './views/SystemView.vue'
@@ -29,7 +30,15 @@ const router = createRouter({
       name: 'forum-topic',
       component: TopicView,
     },
-    { path: '/info/:slug', name: 'info', component: InfoView },
+    { path: '/info/rules', name: 'rules', component: InfoView, props: { slug: 'rules' } },
+    { path: '/info/rating', name: 'rating', component: InfoView, props: { slug: 'rating' } },
+    { path: '/info/articles', name: 'articles', component: ArticlesView },
+    {
+      path: '/info/articles/:articleId',
+      name: 'article',
+      component: ArticlesView,
+      props: { detail: true },
+    },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
